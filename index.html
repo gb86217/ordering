@@ -1,0 +1,519 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Order System - v3.2.1 Stable</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        .custom-scrollbar::-webkit-scrollbar { width: 6px; }
+        .custom-scrollbar::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 10px; }
+        .item-row:hover { background-color: #f8fafc; }
+        .modal-active { display: flex !important; animation: fadeIn 0.2s ease-out; }
+        @keyframes fadeIn { from { opacity: 0; transform: scale(0.95); } to { opacity: 1; transform: scale(1); } }
+        .u-input { height: 46px; transition: all 0.2s ease; border: 1px solid transparent; }
+        .u-input:focus { border-color: #4f46e5; background-color: white; box-shadow: 0 0 0 4px rgba(79, 70, 229, 0.1); outline: none; }
+    </style>
+</head>
+<body class="bg-gray-100 min-h-screen flex flex-col items-center justify-start p-4 md:p-8 font-sans text-gray-800 relative">
+
+    <div id="mainMenu" class="w-full max-w-md bg-white p-10 rounded-3xl shadow-2xl text-center space-y-5 border border-gray-100 my-auto">
+        <h1 class="text-4xl font-black text-gray-900 tracking-tight uppercase">Order System</h1>
+        <p class="text-gray-400 text-[10px] font-black uppercase tracking-widest border-b pb-5">Benowa, Gold Coast Hub</p>
+        <button onclick="createNewOrder()" class="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-4 rounded-2xl transition-all shadow-lg text-lg">➕ New Order</button>
+        <button onclick="loadLocalFile()" class="w-full bg-white border-2 border-gray-200 text-gray-700 font-bold py-4 rounded-2xl transition-all shadow-sm text-lg">📂 Open Order</button>
+        <div class="pt-4 border-t border-gray-100 mt-2">
+            <button onclick="checkSettingsPassword()" class="w-full bg-gray-50 hover:bg-gray-100 text-gray-600 font-bold py-4 rounded-2xl transition-all text-sm flex justify-center items-center gap-2 uppercase tracking-widest">⚙️ Settings</button>
+        </div>
+        <input type="file" id="fileInput" class="hidden" accept=".json" onchange="handleFileSelect(event)">
+    </div>
+
+    <div id="newOrder" class="hidden w-full max-w-7xl bg-white rounded-3xl shadow-2xl flex flex-col mb-12 overflow-hidden">
+        <div class="px-8 py-4 border-b flex justify-between items-center bg-white shrink-0">
+            <div class="flex items-center gap-6">
+                <h2 class="text-2xl font-black text-gray-900 uppercase tracking-tighter">Order Editing</h2>
+                <div class="flex items-center gap-4">
+                    <span id="quoteDisplay" class="text-indigo-600 font-mono font-bold text-sm bg-indigo-50 px-3 py-2 rounded-xl">QT-PENDING</span>
+                    <div class="flex flex-col text-[9px] font-black uppercase tracking-widest leading-tight border-l pl-4 border-gray-100">
+                        <div class="text-gray-400 flex justify-between gap-3 italic">Created: <span id="createDateDisplay" class="not-italic">--/--/-- --:--</span></div>
+                        <div class="text-gray-400 flex justify-between gap-3 italic">Updated: <span id="updateDateDisplay" class="not-italic">--/--/-- --:--</span></div>
+                    </div>
+                </div>
+            </div>
+            <div class="flex gap-3">
+                <button onclick="cancelOrder()" class="text-gray-600 px-6 py-2 rounded-xl font-bold text-xs uppercase hover:bg-gray-100 transition">Cancel</button>
+                <button onclick="saveOrder()" class="bg-indigo-600 text-white px-10 py-2 rounded-xl font-black text-xs uppercase shadow-lg shadow-indigo-100 hover:bg-indigo-700 transition">Save Order</button>
+            </div>
+        </div>
+
+        <div class="flex flex-col lg:flex-row border-b border-gray-100 bg-white">
+            <div class="lg:w-[65%] p-8 border-r border-gray-100 bg-gray-50/30">
+                <h3 class="text-[10px] font-black text-indigo-500 uppercase tracking-widest mb-6">Customer Info</h3>
+                <div class="grid grid-cols-2 gap-x-8 gap-y-4">
+                    <input type="text" id="userName" oninput="markUnsaved()" placeholder="Full Name *" class="border-b border-gray-200 p-2 outline-none focus:border-indigo-600 bg-transparent text-base placeholder:text-gray-300">
+                    <input type="tel" id="userPhone" oninput="markUnsaved()" placeholder="Phone *" class="border-b border-gray-200 p-2 outline-none focus:border-indigo-600 bg-transparent text-base placeholder:text-gray-300">
+                    <input type="email" id="userEmail" oninput="markUnsaved()" placeholder="Email Address" class="border-b border-gray-200 p-2 outline-none focus:border-indigo-600 bg-transparent text-base placeholder:text-gray-300">
+                    <input type="text" id="userAddress" oninput="markUnsaved()" placeholder="Shipping Address" class="border-b border-gray-200 p-2 outline-none focus:border-indigo-600 bg-transparent text-base placeholder:text-gray-300">
+                    <textarea id="orderNote" oninput="markUnsaved()" placeholder="Order Notes..." rows="1" class="col-span-2 border-b border-gray-200 p-2 outline-none focus:border-indigo-600 bg-transparent text-xs resize-none"></textarea>
+                </div>
+            </div>
+            <div class="lg:w-[35%] p-8 bg-gray-900 text-white flex flex-col justify-center">
+                <div class="grid grid-cols-4 gap-2 text-center">
+                    <div><p class="text-[9px] text-gray-500 font-bold uppercase mb-1">Curtains</p><span id="sumCurtain" class="text-2xl font-black text-indigo-400">0</span></div>
+                    <div class="border-l border-gray-800"><p class="text-[9px] text-gray-500 font-bold uppercase mb-1">Rollers</p><span id="sumRoller" class="text-2xl font-black text-indigo-400">0</span></div>
+                    <div class="border-l border-gray-800"><p class="text-[9px] text-gray-500 font-bold uppercase mb-1">Shutters</p><span id="sumShutter" class="text-2xl font-black text-indigo-400">0</span></div>
+                    <div class="border-l border-gray-800"><p class="text-[9px] text-gray-500 font-bold uppercase mb-1">Services</p><span id="sumService" class="text-2xl font-black text-purple-400">0</span></div>
+                </div>
+                <div class="mt-6 flex justify-between items-end border-t border-gray-800 pt-4">
+                    <span class="text-[9px] text-indigo-500 font-black uppercase tracking-widest leading-none">Total Due</span>
+                    <span class="text-4xl font-black tracking-tighter leading-none font-sans">$ <span id="sumTotal">0.00</span></span>
+                </div>
+            </div>
+        </div>
+
+        <div class="flex flex-col bg-gray-50/50 p-8 overflow-y-auto">
+            <div class="space-y-6">
+                <div class="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
+                    <div class="bg-indigo-50/50 px-5 py-3 border-b flex justify-between items-center">
+                        <span class="text-[11px] font-black text-indigo-600 uppercase tracking-widest italic">01. Curtains List</span>
+                        <button onclick="openCurtainModal()" class="bg-indigo-600 text-white px-4 py-1.5 rounded-lg text-[10px] font-black uppercase shadow-lg hover:bg-indigo-700 transition">+ Add Curtain</button>
+                    </div>
+                    <div id="list-Curtain" class="divide-y divide-gray-50 min-h-[50px]"></div>
+                </div>
+                <div class="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden opacity-60">
+                    <div class="bg-emerald-50/50 px-5 py-3 border-b flex justify-between items-center text-white"><span class="text-[11px] font-black text-emerald-600 uppercase tracking-widest italic">02. Rollers List</span><button class="bg-emerald-600 text-white px-4 py-1.5 rounded-lg text-[10px] font-black uppercase transition">+ Add Roller</button></div>
+                    <div class="p-3 text-center text-[10px] font-bold text-gray-400 uppercase tracking-widest">Coming soon...</div>
+                </div>
+                <div class="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden opacity-60">
+                    <div class="bg-amber-50/50 px-5 py-3 border-b flex justify-between items-center text-white"><span class="text-[11px] font-black text-amber-600 uppercase tracking-widest italic">03. Shutters List</span><button class="bg-amber-600 text-white px-4 py-1.5 rounded-lg text-[10px] font-black uppercase transition">+ Add Shutter</button></div>
+                    <div class="p-3 text-center text-[10px] font-bold text-gray-400 uppercase tracking-widest">Coming soon...</div>
+                </div>
+                <div class="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
+                    <div class="bg-purple-50/50 px-5 py-3 border-b flex justify-between items-center">
+                        <span class="text-[11px] font-black text-purple-600 uppercase tracking-widest italic">04. Services List</span>
+                        <button onclick="openServiceModal()" class="bg-purple-600 text-white px-4 py-1.5 rounded-lg text-[10px] font-black uppercase shadow-lg shadow-purple-100 hover:bg-purple-700 transition">+ Add Service</button>
+                    </div>
+                    <div id="list-Service" class="divide-y divide-gray-50 min-h-[50px]"></div>
+                </div>
+            </div>
+        </div>
+        <input type="hidden" id="quoteNum">
+        <input type="hidden" id="orderCreateDate"><input type="hidden" id="orderUpdateDate">
+    </div>
+
+    <div id="curtainModal" class="hidden fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+        <div class="bg-white w-full max-w-4xl rounded-[2.5rem] shadow-2xl overflow-hidden flex flex-col max-h-[90vh]">
+            <div class="p-8 border-b flex justify-between items-center bg-gray-50 shrink-0">
+                <h3 id="curtainModalTitle" class="text-2xl font-black text-gray-900 uppercase">Add New Curtain</h3>
+                <button onclick="closeCurtainModal()" class="text-gray-400 hover:text-gray-600 text-3xl transition">×</button>
+            </div>
+            <div class="p-8 grid grid-cols-1 md:grid-cols-3 gap-6 overflow-y-auto">
+                <div><label class="text-[10px] font-bold text-gray-400 uppercase block mb-1">Location *</label><input id="m_location" type="text" placeholder="e.g. Lounge" class="u-input w-full bg-gray-50 p-3 rounded-xl outline-none focus:ring-2 focus:ring-indigo-500"></div>
+                <div><label class="text-[10px] font-bold text-gray-400 uppercase block mb-1">Width (mm) *</label><input id="m_width" type="number" class="u-input w-full bg-gray-50 p-3 rounded-xl"></div>
+                <div><label class="text-[10px] font-bold text-gray-400 uppercase block mb-1">Drop (mm) *</label><input id="m_drop" type="number" class="u-input w-full bg-gray-50 p-3 rounded-xl"></div>
+                <div><label class="text-[10px] font-bold text-gray-400 uppercase block mb-1">Sheer</label><select id="m_sheer" class="u-input w-full bg-gray-50 p-3 rounded-xl outline-none focus:ring-2 focus:ring-indigo-500"><option value="">None</option></select></div>
+                <div><label class="text-[10px] font-bold text-gray-400 uppercase block mb-1">Blockout</label><select id="m_blockout" class="u-input w-full bg-gray-50 p-3 rounded-xl outline-none focus:ring-2 focus:ring-indigo-500"><option value="">None</option></select></div>
+                <div><label class="text-[10px] font-bold text-gray-400 uppercase block mb-1">Pleat</label><select id="m_pleat" class="u-input w-full bg-gray-50 p-3 rounded-xl outline-none focus:ring-2 focus:ring-indigo-500"><option value="">-- Select --</option><option>Wavefold</option><option>Double pinch</option><option>Reverse Box</option></select></div>
+                <div><label class="text-[10px] font-bold text-gray-400 uppercase block mb-1">Mount</label><select id="m_mount" class="u-input w-full bg-gray-50 p-3 rounded-xl outline-none focus:ring-2 focus:ring-indigo-500"><option value="">-- Select --</option><option>Face</option><option>Recess</option><option>Ceiling</option></select></div>
+                <div><label class="text-[10px] font-bold text-gray-400 uppercase block mb-1">Open</label><select id="m_open" class="u-input w-full bg-gray-50 p-3 rounded-xl outline-none focus:ring-2 focus:ring-indigo-500"><option value="">-- Select --</option><option>Right</option><option>Centre</option><option>Left</option><option>Free</option></select></div>
+                <div><label class="text-[10px] font-bold text-indigo-600 uppercase block mb-1">Motorised?</label><select id="m_motor" class="u-input w-full bg-indigo-50 p-3 rounded-xl font-bold text-indigo-700 outline-none focus:ring-2 focus:ring-indigo-500 border border-transparent"><option value="No">No</option><option value="Yes">Yes</option></select></div>
+                
+                <div class="u-input flex items-center gap-3 p-3 bg-gray-50 rounded-xl border border-transparent focus-within:ring-2 focus-within:ring-indigo-500"><label for="m_apt" class="text-[10px] font-bold text-gray-500 flex-1 uppercase">Apartment?</label><select id="m_apt" class="bg-transparent text-sm font-bold outline-none cursor-pointer"><option value="No">No</option><option value="Yes">Yes</option></select></div>
+                <div class="u-input flex items-center gap-3 p-3 bg-gray-50 rounded-xl border border-transparent focus-within:ring-2 focus-within:ring-indigo-500"><label for="m_concrete" class="text-[10px] font-bold text-gray-500 flex-1 uppercase">Concrete?</label><select id="m_concrete" class="bg-transparent text-sm font-bold outline-none cursor-pointer"><option value="No">No</option><option value="Yes">Yes</option></select></div>
+                <div class="md:col-span-3 border-t pt-6 flex justify-end">
+                    <button onclick="confirmAddCurtain()" id="curtainSubmitBtn" class="bg-indigo-600 text-white px-12 py-4 rounded-2xl font-black hover:bg-indigo-700 transition uppercase shadow-lg">Add Curtain</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div id="serviceModal" class="hidden fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+        <div class="bg-white w-full max-w-2xl rounded-[2.5rem] shadow-2xl overflow-hidden flex flex-col">
+            <div class="p-8 border-b bg-gray-50 flex justify-between items-center">
+                <h3 id="serviceModalTitle" class="text-2xl font-black text-gray-900 uppercase">Add Service</h3>
+                <button onclick="closeServiceModal()" class="text-gray-400 hover:text-gray-600 text-3xl transition">×</button>
+            </div>
+            <div class="p-8 grid grid-cols-1 md:grid-cols-2 gap-6">
+                <div class="md:col-span-2"><label class="text-[10px] font-bold text-gray-400 uppercase block mb-1">Type</label><select id="s_type" onchange="autoCalcServicePrice()" class="u-input w-full bg-gray-50 p-3 rounded-xl outline-none font-bold focus:ring-2 focus:ring-purple-500 border border-transparent"><option value="Take Down Curtain">Take Down Old Curtain</option><option value="Take Down Roller">Take Down Old Roller</option><option value="Take Down Other">Take Down Other</option><option value="Other service">Other service</option></select></div>
+                <div class="md:col-span-2"><label class="text-[10px] font-bold text-gray-400 uppercase block mb-1">Description</label><input type="text" id="s_desc" class="u-input w-full bg-gray-50 p-3 rounded-xl outline-none focus:ring-2 focus:ring-purple-500"></div>
+                <div><label class="text-[10px] font-bold text-gray-400 uppercase block mb-1">Quantity</label><input type="number" id="s_qty" value="1" class="u-input w-full bg-gray-50 p-3 rounded-xl outline-none focus:ring-2 focus:ring-purple-500"></div>
+                <div><label class="text-[10px] font-bold text-purple-500 uppercase block mb-1">Price ($)</label><input type="number" id="s_price" class="u-input w-full bg-purple-50 p-3 rounded-xl font-black text-purple-600 border border-transparent focus:ring-2 focus:ring-purple-500"></div>
+                <div class="md:col-span-2 border-t pt-6 flex justify-end">
+                    <button onclick="confirmAddService()" id="serviceSubmitBtn" class="bg-purple-600 text-white px-12 py-4 rounded-2xl font-black hover:bg-purple-700 transition uppercase shadow-lg">Add Service</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div id="settingsView" class="hidden w-full max-w-7xl bg-white rounded-3xl shadow-2xl flex flex-col mb-12 border border-gray-100">
+        <div class="px-8 py-5 border-b flex justify-between items-center bg-gray-900 text-white rounded-t-3xl">
+            <div><h2 class="text-2xl font-black uppercase tracking-widest">Settings</h2><p class="text-gray-400 text-xs mt-1">Manage Database</p></div>
+            <button onclick="switchView('mainMenu')" class="bg-white/10 hover:bg-white/20 text-white px-6 py-2 rounded-xl font-bold text-xs uppercase border border-white/10 transition">Home</button>
+        </div>
+        <div class="flex border-b border-gray-200 bg-white px-8 pt-4 gap-6 shrink-0 overflow-x-auto">
+            <button onclick="switchSettingsTab('Global')" id="btn-tab-Global" class="pb-3 text-xs font-black uppercase tracking-widest border-b-[3px] border-indigo-600 text-indigo-600">Global</button>
+            <button onclick="switchSettingsTab('Curtain')" id="btn-tab-Curtain" class="pb-3 text-xs font-black uppercase tracking-widest border-b-[3px] border-transparent text-gray-400 transition-colors">Curtain</button>
+            <button onclick="switchSettingsTab('Roller')" id="btn-tab-Roller" class="pb-3 text-xs font-black uppercase tracking-widest border-b-[3px] border-transparent text-gray-400 transition-colors">Roller</button>
+            <button onclick="switchSettingsTab('Shutter')" id="btn-tab-Shutter" class="pb-3 text-xs font-black uppercase tracking-widest border-b-[3px] border-transparent text-gray-400 transition-colors">Shutter</button>
+        </div>
+        <div class="bg-gray-50 flex flex-col rounded-b-3xl">
+            <div id="tab-Global" class="p-8 flex flex-col items-center w-full">
+                <div class="w-full max-w-xl space-y-10">
+                    <div class="bg-white p-6 rounded-2xl shadow-sm border space-y-4">
+                        <h3 class="text-[10px] font-black uppercase tracking-widest text-slate-400">Taking Down Prices</h3>
+                        <div class="flex justify-between items-center"><label class="text-xs font-bold text-gray-500 uppercase">Curtain</label><input type="number" id="td_curtain" class="u-input w-1/2 bg-gray-50 p-3 rounded-xl font-black text-right outline-none focus:ring-2 focus:ring-indigo-500"></div>
+                        <div class="flex justify-between items-center"><label class="text-xs font-bold text-gray-500 uppercase">Roller</label><input type="number" id="td_roller" class="u-input w-1/2 bg-gray-50 p-3 rounded-xl font-black text-right outline-none focus:ring-2 focus:ring-indigo-500"></div>
+                        <div class="flex justify-between items-center"><label class="text-xs font-bold text-gray-500 uppercase">Other</label><input type="number" id="td_other" class="u-input w-1/2 bg-gray-50 p-3 rounded-xl font-black text-right outline-none focus:ring-2 focus:ring-indigo-500"></div>
+                    </div>
+                    <button onclick="saveSettingsToLocal()" class="w-full bg-gray-900 text-white py-5 rounded-2xl font-black text-sm uppercase shadow-xl hover:bg-gray-800 transition">Save Global Settings</button>
+                </div>
+            </div>
+            <div id="tab-Curtain" class="hidden p-8 flex flex-col lg:flex-row gap-8 w-full">
+                <div class="flex-1 bg-white p-6 rounded-3xl border border-gray-100 shadow-sm">
+                    <div class="flex justify-between mb-6 items-center"><span class="text-[11px] font-black uppercase text-gray-400 tracking-widest">Fabric Database</span><span class="text-xs font-bold bg-gray-100 px-3 py-1 rounded-full text-gray-500" id="fabricCount">0</span></div>
+                    <div class="bg-gray-50 p-4 rounded-2xl mb-8 space-y-3 border border-gray-100">
+                        <input type="text" id="fab_name" placeholder="Fabric Name" class="u-input w-full bg-white px-3 rounded-xl border text-sm font-bold focus:ring-2 focus:ring-indigo-500">
+                        <div class="flex gap-2">
+                            <select id="fab_type" class="u-input w-1/2 bg-white px-3 rounded-xl border text-sm font-bold focus:ring-2 focus:ring-indigo-500"><option value="Sheer">Sheer</option><option value="Blockout">Blockout</option><option value="Lining">Lining</option></select>
+                            <input type="number" id="fab_cost" placeholder="$ Cost/m" class="u-input w-1/2 bg-white px-3 rounded-xl border text-sm font-bold focus:ring-2 focus:ring-indigo-500">
+                        </div>
+                        <button onclick="addFabric()" class="w-full bg-indigo-600 text-white py-3 rounded-xl font-black text-xs hover:bg-indigo-700 transition shadow-lg">ADD FABRIC</button>
+                    </div>
+                    <div id="fabricListContainer" class="space-y-8"></div>
+                </div>
+                <div class="flex-1 bg-white p-6 rounded-3xl border border-gray-100 shadow-sm">
+                    <h3 class="text-[11px] font-black uppercase text-gray-400 mb-6 tracking-widest">Motorised Track Prices</h3>
+                    <div class="bg-gray-50 p-4 rounded-2xl mb-6 flex gap-2 items-end border border-gray-100">
+                        <div class="flex-1"><label class="text-[9px] font-bold text-gray-400 mb-1 block uppercase tracking-tighter">Width(m)</label><input type="number" step="0.25" id="track_w" class="u-input w-full bg-white px-3 rounded-xl border text-sm focus:ring-2 focus:ring-indigo-500"></div>
+                        <div class="flex-1"><label class="text-[9px] font-bold text-gray-400 mb-1 block uppercase tracking-tighter">Original($)</label><input type="number" step="0.01" id="track_o" oninput="autoCalcTrackPrice()" class="u-input w-full bg-white px-3 rounded-xl border text-sm focus:ring-2 focus:ring-indigo-500"></div>
+                        <div class="flex-1"><label class="text-[9px] font-bold text-indigo-400 mb-1 block uppercase tracking-tighter">Net(70%)</label><input type="text" id="track_p" readonly class="u-input w-full bg-indigo-50 px-3 rounded-xl text-sm font-black text-indigo-600 outline-none"></div>
+                        <button onclick="addTrackPrice()" class="bg-indigo-600 text-white px-4 h-[46px] rounded-xl font-black text-xs hover:bg-indigo-700 transition">ADD</button>
+                    </div>
+                    <div id="trackPriceListContainer" class="space-y-2"></div>
+                </div>
+            </div>
+            <div id="tab-Roller" class="hidden p-8 flex items-center justify-center min-h-[400px] text-gray-400 uppercase font-black tracking-widest italic text-center w-full">Coming soon</div>
+            <div id="tab-Shutter" class="hidden p-8 flex items-center justify-center min-h-[400px] text-gray-400 uppercase font-black tracking-widest italic text-center w-full">Coming soon</div>
+        </div>
+    </div>
+
+    <script>
+        // --- 核心修复：声明提升和跳转逻辑 ---
+        const SETTINGS_PASSWORD = "654321";
+        let directoryHandle = null;
+        let curtainItems = [];
+        let serviceItems = [];
+        let hasUnsavedChanges = false;
+        let editingCurtainIdx = null;
+        let editingServiceIdx = null;
+        let appSettings = JSON.parse(localStorage.getItem('mySystemSettings')) || { fabrics: [], trackPrices: [], takingDown: { curtain: 0, roller: 0, other: 0 } };
+
+        const formatNow = () => new Date().toLocaleString('en-AU', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: true });
+        const formatMoney = (val) => val.toLocaleString('en-AU', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+        window.onload = () => {
+            const savedSettings = JSON.parse(localStorage.getItem('mySystemSettings'));
+            if (savedSettings) {
+                appSettings = savedSettings;
+                document.getElementById('td_curtain').value = appSettings.takingDown?.curtain || '';
+                document.getElementById('td_roller').value = appSettings.takingDown?.roller || '';
+                document.getElementById('td_other').value = appSettings.takingDown?.other || '';
+            }
+            renderFabrics(); 
+            renderTrackPrices();
+        };
+
+        // 统一视图切换函数
+        function switchView(viewId) {
+            ['mainMenu', 'newOrder', 'settingsView'].forEach(v => {
+                const el = document.getElementById(v);
+                if(el) el.classList.add('hidden');
+            });
+            const target = document.getElementById(viewId);
+            if(target) target.classList.remove('hidden');
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+
+        // 密码检查函数
+        function checkSettingsPassword() {
+            const pass = prompt("Please enter Settings password:");
+            if (pass === SETTINGS_PASSWORD) {
+                switchView('settingsView'); 
+                switchSettingsTab('Global');
+            } else if (pass !== null) {
+                alert("Access Denied: Incorrect Password");
+            }
+        }
+
+        function switchSettingsTab(tabName) {
+            ['Global', 'Curtain', 'Roller', 'Shutter'].forEach(name => {
+                const tab = document.getElementById('tab-' + name);
+                const btn = document.getElementById('btn-tab-' + name);
+                if (tab) tab.classList.add('hidden');
+                if (btn) {
+                    btn.classList.remove('text-indigo-600', 'border-indigo-600');
+                    btn.classList.add('text-gray-400', 'border-transparent');
+                }
+            });
+            const activeTab = document.getElementById('tab-' + tabName);
+            const activeBtn = document.getElementById('btn-tab-' + tabName);
+            if (activeTab) activeTab.classList.remove('hidden');
+            if (activeBtn) {
+                activeBtn.classList.remove('text-gray-400', 'border-transparent');
+                activeBtn.classList.add('text-indigo-600', 'border-indigo-600');
+            }
+        }
+
+        function saveSettingsToLocal() {
+            appSettings.takingDown = { 
+                curtain: parseFloat(document.getElementById('td_curtain').value)||0, 
+                roller: parseFloat(document.getElementById('td_roller').value)||0, 
+                other: parseFloat(document.getElementById('td_other').value)||0 
+            };
+            localStorage.setItem('mySystemSettings', JSON.stringify(appSettings)); 
+            alert("Settings Saved Locally!");
+        }
+
+        function addFabric() {
+            const name = document.getElementById('fab_name').value.trim();
+            const cost = parseFloat(document.getElementById('fab_cost').value);
+            if(!name || isNaN(cost)) return alert("Enter details");
+            appSettings.fabrics.push({ name, type: document.getElementById('fab_type').value, cost });
+            localStorage.setItem('mySystemSettings', JSON.stringify(appSettings));
+            renderFabrics(); 
+            document.getElementById('fab_name').value = ''; 
+            document.getElementById('fab_cost').value = '';
+        }
+
+        function removeFabric(idx) {
+            appSettings.fabrics.splice(idx, 1);
+            localStorage.setItem('mySystemSettings', JSON.stringify(appSettings));
+            renderFabrics();
+        }
+
+        function renderFabrics() {
+            const container = document.getElementById('fabricListContainer');
+            if(!container) return;
+            document.getElementById('fabricCount').textContent = appSettings.fabrics.length;
+            if(appSettings.fabrics.length === 0) { container.innerHTML = `<div class="text-center py-10 text-gray-300 text-xs uppercase">Empty</div>`; return; }
+            const sheers = appSettings.fabrics.map((f, i) => ({...f, originalIdx: i})).filter(f => f.type === 'Sheer');
+            const blockouts = appSettings.fabrics.map((f, i) => ({...f, originalIdx: i})).filter(f => f.type === 'Blockout');
+            const others = appSettings.fabrics.map((f, i) => ({...f, originalIdx: i})).filter(f => f.type !== 'Sheer' && f.type !== 'Blockout');
+            const renderSec = (title, items, color) => items.length === 0 ? '' : `<div class="space-y-3"><div class="flex items-center gap-2 mb-2"><div class="h-1 w-6 ${color}"></div><h4 class="text-[10px] font-black uppercase text-gray-400">${title}</h4></div>` + items.map(f => `<div class="flex justify-between items-center bg-white p-4 rounded-2xl border border-gray-100 shadow-sm"><div><div class="font-black text-sm text-gray-800">${f.name}</div><div class="text-[10px] uppercase font-bold text-indigo-400 mt-0.5">$${f.cost.toFixed(2)}/m</div></div><button onclick="removeFabric(${f.originalIdx})" class="text-gray-300 hover:text-red-500 font-bold text-xl transition-colors">×</button></div>`).join('') + `</div>`;
+            container.innerHTML = renderSec('Sheer Fabrics', sheers, 'bg-sky-400') + renderSec('Blockout Fabrics', blockouts, 'bg-slate-800') + renderSec('Other Materials', others, 'bg-amber-400');
+        }
+
+        function autoCalcTrackPrice() { 
+            const original = parseFloat(document.getElementById('track_o').value) || 0;
+            document.getElementById('track_p').value = (original * 0.7).toFixed(2); 
+        }
+
+        function addTrackPrice() {
+            const w = parseFloat(document.getElementById('track_w').value);
+            const p = parseFloat(document.getElementById('track_p').value);
+            const o = parseFloat(document.getElementById('track_o').value);
+            if(!w || isNaN(p)) return alert("Enter width and price");
+            appSettings.trackPrices.push({ w, p, o });
+            appSettings.trackPrices.sort((a,b) => a.w - b.w);
+            localStorage.setItem('mySystemSettings', JSON.stringify(appSettings)); 
+            renderTrackPrices();
+            document.getElementById('track_w').value = '';
+            document.getElementById('track_o').value = '';
+            document.getElementById('track_p').value = '';
+        }
+
+        function removeTrackPrice(idx) {
+            appSettings.trackPrices.splice(idx, 1);
+            localStorage.setItem('mySystemSettings', JSON.stringify(appSettings));
+            renderTrackPrices();
+        }
+
+        function renderTrackPrices() {
+            const container = document.getElementById('trackPriceListContainer');
+            if(!container) return;
+            container.innerHTML = appSettings.trackPrices.map((t, idx) => `<div class="flex justify-between items-center bg-white p-4 rounded-2xl border border-gray-100 shadow-sm"><span class="text-xs font-black">${t.w.toFixed(2)}m Track</span><div class="flex items-center gap-4"><span class="text-indigo-600 font-black">$${t.p.toFixed(2)}</span><button onclick="removeTrackPrice(${idx})" class="text-gray-200 hover:text-red-500 font-bold transition-colors">×</button></div></div>`).join('');
+        }
+
+        // --- Order Processing ---
+        function createNewOrder() {
+            curtainItems = []; serviceItems = []; resetForm(); hasUnsavedChanges = false;
+            const now = formatNow(); const q = "QT-" + new Date().getTime().toString().slice(-8);
+            document.getElementById('quoteNum').value = q; 
+            document.getElementById('quoteDisplay').textContent = q;
+            document.getElementById('orderCreateDate').value = now; 
+            document.getElementById('orderUpdateDate').value = now;
+            document.getElementById('createDateDisplay').textContent = now; 
+            document.getElementById('updateDateDisplay').textContent = now;
+            renderCurtains(); 
+            renderServices(); 
+            switchView('newOrder');
+        }
+
+        function cancelOrder() { if (hasUnsavedChanges && !confirm("Discard unsaved changes?")) return; hasUnsavedChanges = false; switchView('mainMenu'); }
+        function markUnsaved() { hasUnsavedChanges = true; }
+
+        async function saveOrder() {
+            const n = document.getElementById('userName').value.trim(); 
+            if (!n) return alert("Customer Name required.");
+            const cD = document.getElementById('orderCreateDate').value;
+            const fileName = `${cD.split(',')[0].trim().split('/').join('')}_${n.replace(/[^a-z0-9]/gi, '_')}.json`;
+            const nowStr = formatNow();
+            document.getElementById('orderUpdateDate').value = nowStr; 
+            document.getElementById('updateDateDisplay').textContent = nowStr;
+            const data = { quoteNum: document.getElementById('quoteNum').value, createDate: cD, updateDate: nowStr, customer: { name: n, phone: document.getElementById('userPhone').value, email: document.getElementById('userEmail').value, address: document.getElementById('userAddress').value }, items: [...curtainItems, ...serviceItems], note: document.getElementById('orderNote').value };
+            try {
+                if (!directoryHandle) directoryHandle = await window.showDirectoryPicker({ mode: 'readwrite' });
+                const handle = await directoryHandle.getFileHandle(fileName, { create: true });
+                const writer = await handle.createWritable(); await writer.write(JSON.stringify(data, null, 4)); await writer.close();
+                hasUnsavedChanges = false; alert("Saved Successfully!"); switchView('mainMenu');
+            } catch (err) { if (err.name !== 'AbortError') alert("Save failed."); }
+        }
+
+        function loadLocalFile() { document.getElementById('fileInput').click(); }
+        function handleFileSelect(e) {
+            const file = e.target.files[0]; if (!file) return;
+            const reader = new FileReader();
+            reader.onload = (evt) => {
+                try {
+                    const data = JSON.parse(evt.target.result);
+                    curtainItems = data.items.filter(i => i.category === 'Curtain');
+                    serviceItems = data.items.filter(i => i.category === 'Service');
+                    populateForm(data); switchView('newOrder');
+                } catch (err) { alert("Format error."); }
+                e.target.value = '';
+            };
+            reader.readAsText(file);
+        }
+
+        function populateForm(data) {
+            document.getElementById('quoteNum').value = data.quoteNum || ''; 
+            document.getElementById('quoteDisplay').textContent = data.quoteNum || 'UNKNOWN';
+            document.getElementById('orderCreateDate').value = data.createDate || data.date || '--';
+            document.getElementById('orderUpdateDate').value = data.updateDate || data.date || '--';
+            document.getElementById('createDateDisplay').textContent = data.createDate || data.date || '--';
+            document.getElementById('updateDateDisplay').textContent = data.updateDate || data.date || '--';
+            const c = data.customer || {};
+            document.getElementById('userName').value = c.name || ''; 
+            document.getElementById('userPhone').value = c.phone || '';
+            document.getElementById('userEmail').value = c.email || ''; 
+            document.getElementById('userAddress').value = c.address || '';
+            document.getElementById('orderNote').value = data.note || '';
+            renderCurtains(); 
+            renderServices();
+        }
+
+        function resetForm() { ['userName','userPhone','userEmail','userAddress','orderNote'].forEach(id => document.getElementById(id).value = ''); }
+
+        // --- Items Rendering ---
+        function renderCurtains() {
+            document.getElementById('list-Curtain').innerHTML = curtainItems.map((item, idx) => {
+                let typeTag = '<span class="text-rose-400 font-black uppercase">[TBC]</span>';
+                if (item.sheer && !item.blockout) typeTag = '<span class="text-indigo-500 font-black uppercase">[SHEER]</span>';
+                else if (item.blockout && !item.sheer) typeTag = '<span class="text-slate-500 font-black uppercase">[BLOCK]</span>';
+                else if (item.sheer && item.blockout) typeTag = '<span class="text-indigo-500 font-black uppercase">[DOUBLE]</span>';
+                const tbcWrap = (v) => v ? v : '<span class="text-rose-400 font-bold uppercase">TBC</span>';
+                const fP = item.fabricPrice || 0; const tP = item.trackPrice || 0;
+                return `<div class="item-row grid grid-cols-12 gap-4 px-5 py-3 items-center border-b last:border-0 transition-colors">
+                    <div class="col-span-1 text-sm font-black text-gray-300">#${idx+1}</div>
+                    <div class="col-span-8">
+                        <div class="flex items-baseline gap-3"><span class="font-black text-gray-800 uppercase text-lg leading-none tracking-tight">${item.location}</span><span class="bg-gray-100 px-1.5 py-0.5 rounded font-bold text-gray-600 border text-[11px] leading-none">${item.width}w x ${item.drop}d</span></div>
+                        <div class="text-[11px] mt-1.5 font-medium flex items-center flex-wrap gap-x-2">
+                            ${typeTag}<span class="text-gray-300">|</span><span class="text-indigo-500 font-bold uppercase">${tbcWrap(item.pleat)}</span><span class="text-gray-300">|</span><span class="text-gray-600 font-bold">${item.motorised==='Yes'?'Motor':'Manual'}</span><span class="text-gray-300">|</span><span class="text-gray-400 uppercase">${tbcWrap(item.mount)}/${tbcWrap(item.open)}</span><span class="text-gray-300">|</span><span class="text-gray-600 italic font-bold">Fabric: ${tbcWrap(item.sheer || item.blockout)}</span>
+                        </div>
+                    </div>
+                    <div class="col-span-3 text-right">
+                        <div class="flex items-center justify-end gap-2"><div class="flex flex-col items-end leading-tight text-[9px] font-black text-gray-400 uppercase"><span>F: $${fP.toFixed(0)}</span><span>T: $${tP.toFixed(0)}</span></div><div class="text-xl font-black text-gray-900 tracking-tighter">$ ${formatMoney(fP+tP)}</div></div>
+                        <div class="flex justify-end gap-3 mt-2"><button onclick="openCurtainModal(${idx})" class="text-[10px] text-gray-400 hover:text-indigo-600 uppercase font-bold transition">Edit</button><button onclick="removeCurtain(${idx})" class="text-[10px] text-red-300 hover:text-red-500 uppercase font-bold transition">Remove</button></div>
+                    </div>
+                </div>`;
+            }).join('');
+            syncSummary();
+        }
+
+        function openCurtainModal(idx = null) {
+            editingCurtainIdx = idx;
+            const sOpt = '<option value="">None</option>' + appSettings.fabrics.filter(f => f.type === 'Sheer').map(f => `<option value="${f.name}">${f.name}</option>`).join('');
+            const bOpt = '<option value="">None</option>' + appSettings.fabrics.filter(f => f.type === 'Blockout').map(f => `<option value="${f.name}">${f.name}</option>`).join('');
+            document.getElementById('m_sheer').innerHTML = sOpt; document.getElementById('m_blockout').innerHTML = bOpt;
+            if (idx !== null) {
+                const item = curtainItems[idx];
+                document.getElementById('curtainModalTitle').textContent = "EDIT CURTAIN";
+                document.getElementById('m_location').value = item.location; document.getElementById('m_width').value = item.width; document.getElementById('m_drop').value = item.drop;
+                document.getElementById('m_sheer').value = item.sheer; document.getElementById('m_blockout').value = item.blockout;
+                document.getElementById('m_pleat').value = item.pleat; document.getElementById('m_mount').value = item.mount;
+                document.getElementById('m_open').value = item.open; document.getElementById('m_motor').value = item.motorised;
+                document.getElementById('m_apt').value = item.apartment; document.getElementById('m_concrete').value = item.concrete;
+            } else { 
+                document.getElementById('curtainModalTitle').textContent = "ADD NEW CURTAIN";
+                clearModal(); 
+            }
+            document.getElementById('curtainModal').classList.add('modal-active');
+        }
+
+        function closeCurtainModal() { document.getElementById('curtainModal').classList.remove('modal-active'); }
+        
+        function confirmAddCurtain() {
+            const locVal = document.getElementById('m_location').value.trim();
+            if (!locVal || !document.getElementById('m_width').value) return alert("Required fields missing");
+            const wM = parseFloat(document.getElementById('m_width').value) / 1000;
+            const sName = document.getElementById('m_sheer').value; const bName = document.getElementById('m_blockout').value;
+            let fP = (((appSettings.fabrics.find(f=>f.name===sName)||{}).cost||0) + ((appSettings.fabrics.find(f=>f.name===bName)||{}).cost||0)) * wM;
+            let tP = 0;
+            if(document.getElementById('m_motor').value === 'Yes') {
+                const st = [...appSettings.trackPrices].sort((a,b)=>a.w-b.w);
+                const mt = st.find(t=>t.w >= wM); tP = mt ? mt.p : (st[st.length-1]?.p || 0);
+            }
+            const newItem = { category: 'Curtain', location: locVal, width: document.getElementById('m_width').value, drop: document.getElementById('m_drop').value, sheer: sName, blockout: bName, pleat: document.getElementById('m_pleat').value, mount: document.getElementById('m_mount').value, open: document.getElementById('m_open').value, motorised: document.getElementById('m_motor').value, apartment: document.getElementById('m_apt').value, concrete: document.getElementById('m_concrete').value, fabricPrice: fP, trackPrice: tP };
+            if (editingCurtainIdx !== null) curtainItems[editingCurtainIdx] = newItem; else curtainItems.push(newItem);
+            markUnsaved(); renderCurtains(); closeCurtainModal();
+        }
+
+        function removeCurtain(idx) { curtainItems.splice(idx, 1); markUnsaved(); renderCurtains(); }
+
+        function openServiceModal(idx = null) {
+            editingServiceIdx = idx; autoCalcServicePrice();
+            if (idx !== null) {
+                const item = serviceItems[idx];
+                document.getElementById('serviceModalTitle').textContent = "EDIT SERVICE";
+                document.getElementById('s_type').value = item.type; document.getElementById('s_desc').value = item.desc;
+                document.getElementById('s_qty').value = item.qty; document.getElementById('s_price').value = item.price;
+            } else { document.getElementById('serviceModalTitle').textContent = "ADD SERVICE"; document.getElementById('s_desc').value = ''; document.getElementById('s_qty').value = '1'; }
+            document.getElementById('serviceModal').classList.add('modal-active');
+        }
+        function closeServiceModal() { document.getElementById('serviceModal').classList.remove('modal-active'); }
+        function autoCalcServicePrice() {
+            const type = document.getElementById('s_type').value; const pi = document.getElementById('s_price');
+            if (type === 'Take Down Curtain') pi.value = appSettings.takingDown?.curtain || '';
+            else if (type === 'Take Down Roller') pi.value = appSettings.takingDown?.roller || '';
+            else if (type === 'Take Down Other') pi.value = appSettings.takingDown?.other || '';
+        }
+        function confirmAddService() {
+            const newItem = { category: 'Service', type: document.getElementById('s_type').value, desc: document.getElementById('s_desc').value || 'Service', qty: parseFloat(document.getElementById('s_qty').value)||1, price: parseFloat(document.getElementById('s_price').value)||0 };
+            if (editingServiceIdx !== null) serviceItems[editingServiceIdx] = newItem; else serviceItems.push(newItem);
+            markUnsaved(); renderServices(); closeServiceModal();
+        }
+        function renderServices() {
+            document.getElementById('list-Service').innerHTML = serviceItems.map((item, idx) => `<div class="item-row grid grid-cols-12 gap-4 px-5 py-3 items-center border-b last:border-0 transition-colors">
+                <div class="col-span-1 text-sm font-black text-gray-300">#${idx+1}</div>
+                <div class="col-span-8">
+                    <div class="flex items-baseline gap-3"><span class="font-black text-gray-800 uppercase text-base leading-none">${item.type}</span><span class="bg-purple-50 text-purple-600 px-1.5 py-0.5 rounded font-bold text-[10px] leading-none">Qty: ${item.qty}</span></div>
+                    <div class="text-[11px] text-gray-400 mt-1 font-medium italic">${item.desc || 'TBC'}</div>
+                </div>
+                <div class="col-span-3 text-right">
+                    <div class="flex items-center justify-end gap-2"><div class="text-[9px] font-black uppercase tracking-tighter text-gray-400 mr-1">@ $${item.price.toFixed(2)} EA</div><div class="text-xl font-black text-gray-900">$ ${formatMoney(item.qty * item.price)}</div></div>
+                    <div class="flex justify-end gap-3 mt-2"><button onclick="openServiceModal(${idx})" class="text-[10px] text-gray-400 hover:text-purple-600 uppercase font-bold transition">Edit</button><button onclick="removeService(${idx})" class="text-[10px] text-red-300 hover:text-red-600 uppercase font-bold transition">Remove</button></div>
+                </div>
+            </div>`).join('');
+            syncSummary();
+        }
+        function syncSummary() {
+            const cT = curtainItems.reduce((a,c) => a + (c.fabricPrice||0) + (c.trackPrice||0), 0);
+            const sT = serviceItems.reduce((a,c) => a + (c.qty*c.price), 0);
+            document.getElementById('sumCurtain').textContent = curtainItems.length;
+            document.getElementById('sumService').textContent = serviceItems.length;
+            document.getElementById('sumTotal').textContent = formatMoney(cT + sT);
+        }
+        function clearModal() { ['m_location','m_width','m_drop'].forEach(id => document.getElementById(id).value = ''); document.getElementById('m_motor').value = 'No'; }
+    </script>
+</body>
+</html>
